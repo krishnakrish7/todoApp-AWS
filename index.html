@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>My To-Do App ✅</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family:'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height:100vh; padding:40px 20px;
+  }
+
+  .container {
+    max-width:580px; margin:0 auto;
+    background:#fff; border-radius:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.2);
+    overflow:hidden;
+  }
+
+  /* HEADER */
+  .header {
+    background:linear-gradient(135deg, #667eea, #764ba2);
+    padding:32px; color:#fff; text-align:center;
+  }
+  .header h1 { font-size:28px; margin-bottom:6px; }
+  .header p  { opacity:0.85; font-size:14px; }
+  .stats {
+    display:flex; justify-content:center; gap:24px; margin-top:20px;
+  }
+  .stat { text-align:center; }
+  .stat .num   { font-size:28px; font-weight:700; }
+  .stat .label { font-size:11px; opacity:0.8; letter-spacing:1px; }
+
+  /* INPUT */
+  .input-section { padding:24px; border-bottom:1px solid #f1f3f5; }
+  .input-row {
+    display:flex; gap:10px;
+    background:#f8f9fa; border-radius:12px; padding:6px 6px 6px 16px;
+    border:2px solid transparent; transition:border 0.2s;
+  }
+  .input-row:focus-within { border-color:#667eea; background:#fff; }
+  #taskInput {
+    flex:1; border:none; background:none; font-size:15px;
+    outline:none; color:#333; padding:8px 0;
+  }
+  #taskInput::placeholder { color:#aaa; }
+  .add-btn {
+    background:linear-gradient(135deg, #667eea, #764ba2);
+    color:#fff; border:none; border-radius:8px;
+    padding:10px 20px; font-size:14px; font-weight:600;
+    cursor:pointer; transition:opacity 0.2s; white-space:nowrap;
+  }
+  .add-btn:hover    { opacity:0.9; }
+  .add-btn:disabled { opacity:0.5; cursor:not-allowed; }
+
+  /* FILTERS */
+  .filters { display:flex; gap:6px; padding:16px 24px 0; }
+  .filter-btn {
+    padding:6px 16px; border-radius:20px; border:none;
+    font-size:13px; cursor:pointer; font-weight:500;
+    background:#f1f3f5; color:#666; transition:all 0.2s;
+  }
+  .filter-btn.active { background:#667eea; color:#fff; }
+
+  /* TASK LIST */
+  .task-list { padding:16px 24px 24px; min-height:200px; }
+
+  .empty-state {
+    text-align:center; padding:48px 20px; color:#bbb;
+  }
+  .empty-state .icon { font-size:48px; display:block; margin-bottom:12px; }
+  .empty-state p { font-size:15px; }
+
+  .task-item {
+    display:flex; align-items:center; gap:12px;
+    padding:14px 16px; border-radius:12px; margin-bottom:8px;
+    background:#f8f9fa; border:2px solid transparent;
+    transition:all 0.2s; animation:fadeIn 0.3s ease;
+  }
+  .task-item:hover     { border-color:#e2e8f0; background:#fff; }
+  .task-item.completed { opacity:0.6; }
+
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(-8px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .check-btn {
+    width:24px; height:24px; border-radius:50%; border:2px solid #ddd;
+    background:#fff; cursor:pointer; flex-shrink:0; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.2s;
+  }
+  .check-btn:hover { border-color:#667eea; }
+  .task-item.completed .check-btn {
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    border-color:transparent; color:#fff;
+  }
+
+  .task-title {
+    flex:1; font-size:15px; color:#333; word-break:break-word;
+  }
+  .task-item.completed .task-title {
+    text-decoration:line-through; color:#aaa;
+  }
+
+  .task-date  { font-size:11px; color:#bbb; flex-shrink:0; }
+
+  .delete-btn {
+    background:none; border:none; color:#ddd; cursor:pointer;
+    font-size:18px; padding:4px; border-radius:6px;
+    transition:all 0.2s; flex-shrink:0;
+  }
+  .delete-btn:hover { color:#ff6b6b; background:#fff5f5; }
+
+  /* LOADING */
+  .loading { text-align:center; padding:32px; color:#aaa; font-size:14px; }
+
+  /* TOAST */
+  #toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:#333; color:#fff; padding:12px 24px; border-radius:10px;
+    font-size:14px; display:none; z-index:999;
+    box-shadow:0 4px 16px rgba(0,0,0,0.2);
+  }
+
+  /* FOOTER */
+  .footer {
+    text-align:center; padding:16px;
+    border-top:1px solid #f1f3f5;
+    font-size:12px; color:#bbb;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>✅ My To-Do App</h1>
+    <p>Powered by AWS Lambda + DynamoDB</p>
+    <div class="stats">
+      <div class="stat">
+        <div class="num" id="totalCount">0</div>
+        <div class="label">TOTAL</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="pendingCount">0</div>
+        <div class="label">PENDING</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="doneCount">0</div>
+        <div class="label">DONE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-section">
+    <div class="input-row">
+      <input type="text" id="taskInput"
+             placeholder="Add a new task... e.g. Buy groceries"
+             onkeydown="handleKey(event)" maxlength="200"/>
+      <button class="add-btn" onclick="addTask()" id="addBtn">+ Add Task</button>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-btn" onclick="setFilter('completed',this)">Completed</button>
+  </div>
+
+  <!-- TASK LIST -->
+  <div class="task-list" id="taskList">
+    <div class="loading">⏳ Loading tasks...</div>
+  </div>
+
+  <div class="footer">Built on AWS ☁️ — Tasks saved in the cloud</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIG — Replace with your API Gateway Invoke URL
+// ============================================================
+const API_URL = 'YOUR_API_GATEWAY_URL_HERE';
+// Example: 'https://abc123.execute-api.us-east-1.amazonaws.com/prod'
+
+let allTasks     = [];
+let activeFilter = 'all';
+
+// ============================================================
+// LOAD TASKS
+// ============================================================
+async function loadTasks() {
+  try {
+    const res = await fetch(`${API_URL}/tasks`);
+    allTasks  = await res.json();
+    renderTasks();
+  } catch(e) {
+    document.getElementById('taskList').innerHTML = `
+      <div class="empty-state">
+        <span class="icon">⚠️</span>
+        <p>Could not load tasks.<br>Check your API URL in CONFIG.</p>
+      </div>`;
+  }
+}
+
+// ============================================================
+// RENDER TASKS
+// ============================================================
+function renderTasks() {
+  const list = document.getElementById('taskList');
+
+  // Apply filter
+  let filtered = allTasks;
+  if (activeFilter === 'pending')   filtered = allTasks.filter(t => !t.completed);
+  if (activeFilter === 'completed') filtered = allTasks.filter(t =>  t.completed);
+
+  // Update stats
+  document.getElementById('totalCount')  .textContent = allTasks.length;
+  document.getElementById('pendingCount').textContent = allTasks.filter(t => !t.completed).length;
+  document.getElementById('doneCount')   .textContent = allTasks.filter(t =>  t.completed).length;
+
+  if (filtered.length === 0) {
+    const msgs = {
+      all:       ['📝', 'No tasks yet!',       'Add your first task above'],
+      pending:   ['🎉', 'All done!',            'No pending tasks'],
+      completed: ['⏳', 'Nothing done yet',     'Complete some tasks first']
+    };
+    const [icon, title, sub] = msgs[activeFilter];
+    list.innerHTML = `
+      <div class="empty-state">
+        <span class="icon">${icon}</span>
+        <p><b>${title}</b><br>${sub}</p>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(task => {
+    const date = task.createdAt
+      ? new Date(task.createdAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'})
+      : '';
+    return `
+      <div class="task-item ${task.completed ? 'completed' : ''}" id="task_${task.taskId}">
+        <button class="check-btn"
+                onclick="toggleTask('${task.taskId}', ${task.completed})"
+                title="Toggle complete">
+          ${task.completed ? '✓' : ''}
+        </button>
+        <span class="task-title">${escapeHtml(task.title)}</span>
+        <span class="task-date">${date}</span>
+        <button class="delete-btn"
+                onclick="deleteTask('${task.taskId}')"
+                title="Delete task">×</button>
+      </div>`;
+  }).join('');
+}
+
+// ============================================================
+// ADD TASK
+// ============================================================
+async function addTask() {
+  const input = document.getElementById('taskInput');
+  const title = input.value.trim();
+  if (!title) { showToast('Please enter a task!'); return; }
+
+  const btn       = document.getElementById('addBtn');
+  btn.disabled    = true;
+  btn.textContent = 'Adding...';
+
+  try {
+    const res  = await fetch(`${API_URL}/tasks`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ title })
+    });
+    const task = await res.json();
+    allTasks.push(task);
+    input.value = '';
+    renderTasks();
+    showToast('✅ Task added!');
+  } catch(e) {
+    showToast('❌ Failed to add task');
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = '+ Add Task';
+  }
+}
+
+// ============================================================
+// TOGGLE COMPLETE
+// ============================================================
+async function toggleTask(taskId, currentState) {
+  const newState = !currentState;
+
+  // Optimistic UI update
+  const task = allTasks.find(t => t.taskId === taskId);
+  if (task) { task.completed = newState; renderTasks(); }
+
+  try {
+    await fetch(`${API_URL}/tasks/${taskId}`, {
+      method:  'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ taskId, completed: newState })
+    });
+    showToast(newState ? '✅ Task completed!' : '↩️ Task reopened');
+  } catch(e) {
+    // Revert on failure
+    if (task) { task.completed = currentState; renderTasks(); }
+    showToast('❌ Failed to update task');
+  }
+}
+
+// ============================================================
+// DELETE TASK
+// ============================================================
+async function deleteTask(taskId) {
+  // Optimistic UI update
+  const prev = [...allTasks];
+  allTasks   = allTasks.filter(t => t.taskId !== taskId);
+  renderTasks();
+
+  try {
+    await fetch(`${API_URL}/tasks/${taskId}`, {
+      method:  'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ taskId })
+    });
+    showToast('🗑️ Task deleted');
+  } catch(e) {
+    allTasks = prev;
+    renderTasks();
+    showToast('❌ Failed to delete task');
+  }
+}
+
+// ============================================================
+// FILTER
+// ============================================================
+function setFilter(filter, btn) {
+  activeFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTasks();
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function handleKey(e) {
+  if (e.key === 'Enter') addTask();
+}
+
+function escapeHtml(text) {
+  const map = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;' };
+  return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent   = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2500);
+}
+
+// Load tasks on page open
+loadTasks();
+</script>
+</body>
+</html>
